@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../models/ariza_bildirim_model.dart';
 import '../services/ariza_bildirim_service.dart';
@@ -21,13 +23,10 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
-    with WidgetsBindingObserver {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final TokenStorageService _tokenStorageService = TokenStorageService();
-  final ArizaBildirimService _arizaBildirimService =
-      ArizaBildirimService();
-  final ArizaSignalRService _arizaSignalRService =
-      ArizaSignalRService();
+  final ArizaBildirimService _arizaBildirimService = ArizaBildirimService();
+  final ArizaSignalRService _arizaSignalRService = ArizaSignalRService();
   final DeviceTokenService _deviceTokenService = DeviceTokenService();
 
   StreamSubscription<RemoteMessage>? _messageSubscription;
@@ -35,6 +34,9 @@ class _HomeScreenState extends State<HomeScreen>
   bool _isLoading = true;
   String? _errorMessage;
   List<ArizaBildirimModel> _aktifArizalar = [];
+
+  static const String _networkErrorMessage =
+      'Sunucuya ulaşılamadı. Lütfen kurum ağına bağlı olduğunuzu kontrol edin.';
 
   Future<void> _loadScreenData() async {
     setState(() {
@@ -49,15 +51,12 @@ class _HomeScreenState extends State<HomeScreen>
 
       if (token == null || token.isEmpty) {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => const LoginScreen(),
-          ),
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
         );
         return;
       }
 
-      final arizalar =
-          await _arizaBildirimService.getActiveArizaBildirimleri();
+      final arizalar = await _arizaBildirimService.getActiveArizaBildirimleri();
 
       try {
         final ids = arizalar.map((ariza) => ariza.id).toList();
@@ -80,19 +79,56 @@ class _HomeScreenState extends State<HomeScreen>
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (_) => const LoginScreen(
-            initialMessage:
-                'Oturum süresi doldu. Lütfen tekrar giriş yapın.',
+            initialMessage: 'Oturum süresi doldu. Lütfen tekrar giriş yapın.',
           ),
         ),
       );
+    } on SocketException catch (_) {
+      _showNetworkError();
+    } on TimeoutException catch (_) {
+      _showNetworkError();
+    } on http.ClientException catch (_) {
+      _showNetworkError();
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        _errorMessage = e.toString();
+        _errorMessage = _getReadableErrorMessage(e);
         _isLoading = false;
       });
     }
+  }
+
+  void _showNetworkError() {
+    if (!mounted) return;
+
+    setState(() {
+      _errorMessage = _networkErrorMessage;
+      _isLoading = false;
+    });
+  }
+
+  String _getReadableErrorMessage(Object error) {
+    final message = error.toString();
+
+    final lowerMessage = message.toLowerCase();
+
+    if (lowerMessage.contains('socketexception') ||
+        lowerMessage.contains('clientexception') ||
+        lowerMessage.contains('connection refused') ||
+        lowerMessage.contains('connection failed') ||
+        lowerMessage.contains('failed host lookup') ||
+        lowerMessage.contains('network is unreachable') ||
+        lowerMessage.contains('timed out') ||
+        lowerMessage.contains('timeout')) {
+      return _networkErrorMessage;
+    }
+
+    if (message.startsWith('Exception: ')) {
+      return message.substring('Exception: '.length);
+    }
+
+    return message;
   }
 
   Future<void> _logout() async {
@@ -111,6 +147,7 @@ class _HomeScreenState extends State<HomeScreen>
         );
       } catch (_) {
         // Kurum dışındayken backend'e ulaşılamayabilir.
+        // Sunucuya ulaşılamaması yerel çıkışı engellemez.
       }
     }
 
@@ -130,16 +167,12 @@ class _HomeScreenState extends State<HomeScreen>
 
     if (!mounted) return;
 
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => const LoginScreen(),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
   }
 
-  Future<void> _showResolveConfirmDialog(
-    ArizaBildirimModel ariza,
-  ) async {
+  Future<void> _showResolveConfirmDialog(ArizaBildirimModel ariza) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -178,9 +211,7 @@ class _HomeScreenState extends State<HomeScreen>
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Arıza çözüldü olarak işaretlendi.'),
-        ),
+        const SnackBar(content: Text('Arıza çözüldü olarak işaretlendi.')),
       );
 
       await _loadScreenData();
@@ -192,22 +223,35 @@ class _HomeScreenState extends State<HomeScreen>
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (_) => const LoginScreen(
-            initialMessage:
-                'Oturum süresi doldu. Lütfen tekrar giriş yapın.',
+            initialMessage: 'Oturum süresi doldu. Lütfen tekrar giriş yapın.',
           ),
         ),
       );
+    } on SocketException catch (_) {
+      _showResolveNetworkError();
+    } on TimeoutException catch (_) {
+      _showResolveNetworkError();
+    } on http.ClientException catch (_) {
+      _showResolveNetworkError();
     } catch (_) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Arıza çözüldü olarak işaretlenemedi.',
-          ),
-        ),
+        const SnackBar(content: Text('Arıza çözüldü olarak işaretlenemedi.')),
       );
     }
+  }
+
+  void _showResolveNetworkError() {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Sunucuya ulaşılamadı. Lütfen kurum ağına bağlı olduğunuzu kontrol edin.',
+        ),
+      ),
+    );
   }
 
   Future<void> _startSignalR() async {
@@ -220,9 +264,7 @@ class _HomeScreenState extends State<HomeScreen>
 
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text(
-                'Bir arıza çözüldü. Liste güncellendi.',
-              ),
+              content: Text('Bir arıza çözüldü. Liste güncellendi.'),
             ),
           );
         },
@@ -233,9 +275,7 @@ class _HomeScreenState extends State<HomeScreen>
 
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text(
-                'Bir arıza iptal edildi. Liste güncellendi.',
-              ),
+              content: Text('Bir arıza iptal edildi. Liste güncellendi.'),
             ),
           );
         },
@@ -254,11 +294,8 @@ class _HomeScreenState extends State<HomeScreen>
     _loadScreenData();
     _startSignalR();
 
-    _messageSubscription =
-        FirebaseMessaging.onMessage.listen((message) async {
-      await LocalNotificationService.showForegroundNotification(
-        message,
-      );
+    _messageSubscription = FirebaseMessaging.onMessage.listen((message) async {
+      await LocalNotificationService.showForegroundNotification(message);
 
       if (!mounted) return;
 
@@ -291,9 +328,7 @@ class _HomeScreenState extends State<HomeScreen>
       body: RefreshIndicator(
         onRefresh: _loadScreenData,
         child: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(),
-              )
+            ? const Center(child: CircularProgressIndicator())
             : _buildBody(),
       ),
     );
@@ -319,9 +354,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _buildBody() {
     if (_errorMessage != null) {
-      return ArizaErrorView(
-        message: _errorMessage!,
-      );
+      return ArizaErrorView(message: _errorMessage!);
     }
 
     return ListView(
@@ -329,17 +362,12 @@ class _HomeScreenState extends State<HomeScreen>
       children: [
         const Text(
           'Aktif Arızalar',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         Text(
           'Çözülmemiş arızalar aşağıda listelenir.',
-          style: TextStyle(
-            color: Colors.grey.shade700,
-          ),
+          style: TextStyle(color: Colors.grey.shade700),
         ),
         const SizedBox(height: 16),
         if (_aktifArizalar.isEmpty)
@@ -348,8 +376,7 @@ class _HomeScreenState extends State<HomeScreen>
           ..._aktifArizalar.map(
             (ariza) => ArizaCard(
               ariza: ariza,
-              onResolvePressed: () =>
-                  _showResolveConfirmDialog(ariza),
+              onResolvePressed: () => _showResolveConfirmDialog(ariza),
             ),
           ),
       ],
