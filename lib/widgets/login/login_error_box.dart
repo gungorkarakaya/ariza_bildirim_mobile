@@ -3,10 +3,7 @@ import 'package:flutter/material.dart';
 class LoginErrorBox extends StatelessWidget {
   final String message;
 
-  const LoginErrorBox({
-    super.key,
-    required this.message,
-  });
+  const LoginErrorBox({super.key, required this.message});
 
   @override
   Widget build(BuildContext context) {
@@ -17,9 +14,7 @@ class LoginErrorBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.red.shade50,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: Colors.red.shade200,
-        ),
+        border: Border.all(color: Colors.red.shade200),
       ),
       child: Text(
         message,

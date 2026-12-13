@@ -48,10 +48,8 @@ class ArizaBildirimService {
 
     return data
         .map(
-          (item) => ArizaBildirimModel.fromJson(
-        item as Map<String, dynamic>,
-      ),
-    )
+          (item) => ArizaBildirimModel.fromJson(item as Map<String, dynamic>),
+        )
         .toList();
   }
 
@@ -72,9 +70,7 @@ class ArizaBildirimService {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $accessToken',
       },
-      body: jsonEncode({
-        'ids': ids,
-      }),
+      body: jsonEncode({'ids': ids}),
     );
 
     if (response.statusCode == 401) {
@@ -113,10 +109,6 @@ class ArizaBildirimService {
       );
     }
   }
-
-
-
-
 }
 
 class UnauthorizedException implements Exception {
