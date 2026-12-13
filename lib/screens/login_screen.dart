@@ -1,10 +1,8 @@
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
 import '../models/app_version_info.dart';
 import '../services/app_update_service.dart';
 import '../services/auth_service.dart';
-import '../services/device_token_service.dart';
 import '../services/fcm_service.dart';
 import '../services/token_storage_service.dart';
 import '../widgets/login/login_button.dart';
@@ -25,11 +23,11 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final AuthService _authService = AuthService();
   final FcmService _fcmService = FcmService();
-  final DeviceTokenService _deviceTokenService = DeviceTokenService();
   final TokenStorageService _tokenStorageService = TokenStorageService();
   final AppUpdateService _appUpdateService = AppUpdateService();
 
   final TextEditingController _emailController = TextEditingController();
+
   final TextEditingController _passwordController = TextEditingController();
 
   bool _isLoading = false;
@@ -181,7 +179,11 @@ class _LoginScreenState extends State<LoginScreen> {
     return error.toString().replaceFirst('Exception: ', '');
   }
 
+  // Kullanıcı giriş işlemi
+
   Future<void> _login() async {
+    if (_isLoading) return;
+
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
@@ -197,30 +199,20 @@ class _LoginScreenState extends State<LoginScreen> {
       _errorMessage = null;
     });
 
+    String? accessToken;
+    String? notificationWarning;
+
     try {
-      final accessToken = await _authService.login(
-        email: email,
-        password: password,
-      );
+      // Önce kullanıcı kimliğini doğrula.
+      accessToken = await _authService.login(email: email, password: password);
 
-      await FirebaseMessaging.instance.setAutoInitEnabled(true);
+      // Oturumu kaydetmeden önce bildirim tercihini kapalı tut.
+      await _tokenStorageService.saveNotificationsEnabled(false);
 
-      final fcmToken = await _fcmService.getFcmToken();
-
-      if (fcmToken == null || fcmToken.isEmpty) {
-        throw Exception('FCM token alınamadı.');
-      }
-
-      final deviceId = await _tokenStorageService.getOrCreateDeviceId();
-
-      await _deviceTokenService.registerDeviceToken(
-        accessToken: accessToken,
-        fcmToken: fcmToken,
-        deviceId: deviceId,
-      );
-
+      // Oturum bilgisini cihazda sakla.
       await _tokenStorageService.saveAccessToken(accessToken);
 
+      // Beni hatırla işlemleri.
       if (_rememberMe) {
         await _tokenStorageService.saveRememberedUsername(email);
         await _tokenStorageService.saveRememberedPassword(password);
@@ -228,12 +220,40 @@ class _LoginScreenState extends State<LoginScreen> {
         await _tokenStorageService.clearRememberedLogin();
       }
 
+      // Bildirimleri etkinleştir.
+      try {
+        await _fcmService.enableNotifications(accessToken: accessToken);
+      } catch (_) {
+        // Bildirim kaydı başarısız olsa bile
+        // başarılı kullanıcı girişini engelleme.
+        await _tokenStorageService.saveNotificationsEnabled(false);
+
+        notificationWarning =
+            'Bildirimler etkinleştirilemedi. '
+            'Bildirim ayarlarından tekrar deneyebilirsiniz.';
+      }
+
       if (!mounted) return;
 
       Navigator.of(
         context,
       ).pushReplacement(MaterialPageRoute(builder: (_) => const HomeScreen()));
+
+      if (notificationWarning != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(notificationWarning)));
+      }
     } catch (e) {
+      // Giriş tamamlanamadıysa yarım kalan oturumu temizle.
+      if (accessToken != null) {
+        try {
+          await _tokenStorageService.deleteAccessToken();
+        } catch (_) {
+          // Temizlik hatası asıl giriş hatasını gizlemesin.
+        }
+      }
+
       if (!mounted) return;
 
       setState(() {

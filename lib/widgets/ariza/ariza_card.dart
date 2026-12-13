@@ -7,11 +7,7 @@ class ArizaCard extends StatelessWidget {
   final ArizaBildirimModel ariza;
   final VoidCallback? onResolvePressed;
 
-  const ArizaCard({
-    super.key,
-    required this.ariza,
-    this.onResolvePressed,
-  });
+  const ArizaCard({super.key, required this.ariza, this.onResolvePressed});
 
   String _formatDate(DateTime? date) {
     if (date == null) {
@@ -69,10 +65,7 @@ class ArizaCard extends StatelessWidget {
           children: [
             Text(
               _formatArizaBasligi(ariza.arizaCesidiAdi),
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
             ArizaInfoRow(

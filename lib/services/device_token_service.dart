@@ -5,24 +5,28 @@ import 'package:http/http.dart' as http;
 import '../core/constants/api_constants.dart';
 
 class DeviceTokenService {
+  static const Duration _requestTimeout = Duration(seconds: 5);
+
   Future<void> registerDeviceToken({
     required String accessToken,
     required String fcmToken,
     required String deviceId,
   }) async {
-    final response = await http.post(
-      Uri.parse(ApiConstants.deviceTokenRegisterUrl),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $accessToken',
-      },
-      body: jsonEncode({
-        'deviceId': deviceId,
-        'token': fcmToken,
-        'platform': 'Android',
-        'deviceName': 'Android Emulator',
-      }),
-    );
+    final response = await http
+        .post(
+          Uri.parse(ApiConstants.deviceTokenRegisterUrl),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $accessToken',
+          },
+          body: jsonEncode({
+            'deviceId': deviceId,
+            'token': fcmToken,
+            'platform': 'Android',
+            'deviceName': 'Android Emulator',
+          }),
+        )
+        .timeout(_requestTimeout);
 
     if (response.statusCode != 200 &&
         response.statusCode != 201 &&
@@ -39,21 +43,21 @@ class DeviceTokenService {
     required String accessToken,
     required String fcmToken,
   }) async {
-    final response = await http.post(
-      Uri.parse(ApiConstants.deviceTokenUnregisterUrl),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $accessToken',
-      },
-      body: jsonEncode({
-        'token': fcmToken,
-      }),
-    );
+    final response = await http
+        .post(
+          Uri.parse(ApiConstants.deviceTokenUnregisterUrl),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $accessToken',
+          },
+          body: jsonEncode({'token': fcmToken}),
+        )
+        .timeout(_requestTimeout);
 
-    if (response.statusCode != 200 &&
-        response.statusCode != 204) {
+    if (response.statusCode != 200 && response.statusCode != 204) {
       throw Exception(
-        'Device token pasifleştirme başarısız. Status: ${response.statusCode}',
+        'Device token pasifleştirme başarısız. '
+        'Status: ${response.statusCode}',
       );
     }
   }

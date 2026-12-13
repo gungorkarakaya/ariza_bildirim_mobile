@@ -43,8 +43,9 @@ class ArizaBildirimModel {
       return null;
     }
 
-    final normalizedText =
-    text.endsWith('Z') || text.contains('+') ? text : '${text}Z';
+    final normalizedText = text.endsWith('Z') || text.contains('+')
+        ? text
+        : '${text}Z';
 
     return DateTime.tryParse(normalizedText)?.toLocal();
   }

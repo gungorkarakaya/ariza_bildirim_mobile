@@ -7,11 +7,7 @@ class LoginHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Column(
       children: [
-        Icon(
-          Icons.construction,
-          size: 58,
-          color: Colors.red,
-        ),
+        Icon(Icons.construction, size: 58, color: Colors.red),
         SizedBox(height: 10),
         Text(
           'ARIZA BİLDİRİM MOBİL',
